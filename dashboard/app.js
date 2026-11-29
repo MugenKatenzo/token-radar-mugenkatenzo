@@ -1,7 +1,7 @@
 // Token Radar dashboard: renders window.RADAR (written by main.ts beside this page) with no
 // framework and no network. Board, filters, sort, a detail view per protocol, and the launched
 // strip. Hash parameters preset the view (#detail=<slug>, #cat=<category>, #chain=<chain>,
-// #watch=1, #q=<text>, #sort=<key>) so any view can be linked or captured as a screenshot.
+// #watch=1, #q=<text>, #sort=<key>, #live=1) so any view can be linked or captured as a screenshot.
 
 (function () {
   'use strict';
@@ -94,6 +94,7 @@
     '<span class="chip amber"><b>' + R.watchlist_size + '</b> watchlist covered</span>' +
     '<span class="chip"><b>' + R.live_size + '</b> already launched, shown apart</span>' +
     '<span class="chip">model <b>' + esc(R.model_version) + '</b></span>' +
+    '<span class="chip">peer median <b>' + R.global_multiple.toFixed(3) + '×</b></span>' +
     '</div>' +
     '<p class="model-note"><b>How a value is built.</b> Each category is priced from its own tokenised peers: ' +
     'the median market-cap-to-TVL ratio of the protocols in that category that already trade, shrunk toward the ' +
@@ -120,7 +121,7 @@
     '<p class="count-line" id="count"></p>' +
     '<div id="board"><table class="board" aria-label="Pre-token protocols ranked by implied value">' +
     '<thead><tr><th class="num">#</th><th>Protocol</th><th>Category</th><th class="hide-s">Chains</th>' +
-    '<th class="num">TVL</th><th class="num">7d</th><th class="num hide-s">Age</th><th class="num">Implied value</th><th>Confidence</th></tr></thead>' +
+    '<th class="num">TVL</th><th class="num">7d</th><th class="num hide-s">Age</th><th class="num hide-s">Peer ×</th><th class="num">Implied value</th><th>Confidence</th></tr></thead>' +
     '<tbody id="rows"></tbody></table></div>';
 
   html += '<section class="live"><h2>Already launched — the peer evidence</h2>' +
@@ -179,6 +180,7 @@
       '<td class="num">' + fmtUSD(r.tvl_usd) + '</td>' +
       '<td class="num ' + (r.change_7d === null ? '' : r.change_7d >= 0 ? 'pos' : 'neg') + '">' + fmtPct(r.change_7d) + '</td>' +
       '<td class="num hide-s">' + fmtAge(r.age_days) + '</td>' +
+      '<td class="num mult hide-s">' + r.model.peer_multiple.toFixed(2) + '×<span class="peers">' + (r.model.peer_count === 1 ? '1 peer' : r.model.peer_count > 1 ? r.model.peer_count + ' peers' : 'global') + '</span></td>' +
       '<td class="num implied">' + fmtUSD(r.implied_value_usd) + '</td>' +
       '<td class="conf ' + r.confidence + '"><span class="dot"></span>' + r.confidence + '</td></tr>';
   }
@@ -254,4 +256,5 @@
 
   render();
   if (hash.detail) openDetail(hash.detail);
+  if (hash.live === '1') document.body.classList.add('live-only');
 })();

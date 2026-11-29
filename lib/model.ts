@@ -5,7 +5,7 @@
 // into the ranking: they are the peer evidence the value model is built from, and the dashboard shows
 // them apart, at the market's own values.
 //
-// The value model (version peer-1) uses only the snapshot's own figures:
+// The value model (version peer-2) uses only the snapshot's own figures:
 //
 //   peers      = the tokenised protocols: ratio = mcap_usd / tvl_usd, winsorised to [0.005, 5]
 //   globalMult = the median peer ratio over the whole snapshot
@@ -44,7 +44,7 @@ export interface Snapshot {
 }
 
 /** The model's version label: the dashboard names it and the board's rows carry it. */
-export const MODEL_VERSION = 'peer-1';
+export const MODEL_VERSION = 'peer-2';
 
 /** How many live-token protocols the dashboard's launched strip carries, by market cap. */
 export const LIVE_ROWS = 24;
@@ -312,6 +312,15 @@ function gasFor(chain: string): string {
   return 'about $1-3 of gas';
 }
 
+/** The same gas story as numbers: what opening the position costs, and what a week of upkeep costs, on this chain. */
+function gasUsdFor(chain: string): { openLow: number; openHigh: number; weekly: number } {
+  if (chain === 'Ethereum') return { openLow: 6, openHigh: 20, weekly: 8 };
+  if (chain === 'Solana') return { openLow: 0, openHigh: 1, weekly: 1 };
+  if (chain === 'BSC') return { openLow: 0, openHigh: 1, weekly: 1 };
+  if (L2_CHAINS.has(chain)) return { openLow: 1, openHigh: 3, weekly: 2 };
+  return { openLow: 2, openHigh: 6, weekly: 2 };
+}
+
 /** How much capital one farm position needs, from the protocol's own TVL. */
 function capitalFor(p: SnapshotProtocol): number {
   if (p.tvl_usd >= 5_000_000_000) return 250;
@@ -395,8 +404,9 @@ const FAMILY_ACTIONS: Record<Family, { open: (n: string, cap: number, ch: string
 };
 
 /**
- * A protocol's farm plan: six steps derived from its own record. The first and last steps are the
- * safety frame every plan shares; the middle four are the family's playbook at this protocol's scale.
+ * A protocol's farm plan: seven steps derived from its own record. The first and last steps are the
+ * safety frame every plan shares; the middle four are the family's playbook at this protocol's scale;
+ * the seventh adds the plan's own figures up, so the whole commitment is visible before it starts.
  */
 export function farmPlan(p: SnapshotProtocol, age: number | null): string[] {
   const chain = chainOf(p);
@@ -404,6 +414,10 @@ export function farmPlan(p: SnapshotProtocol, age: number | null): string[] {
   const capital = capitalFor(p);
   const hold = holdDaysFor(age);
   const act = FAMILY_ACTIONS[familyOf(p)];
+  const usd = gasUsdFor(chain);
+  const weeks = Math.ceil(hold / 7);
+  const totalLow = capital + usd.openLow + usd.weekly * weeks;
+  const totalHigh = capital + usd.openHigh + usd.weekly * weeks;
   return [
     `Start from a fresh wallet funded only with what this farm needs, keep its seed phrase on paper offline, and bookmark ${p.name}'s official app from its DefiLlama page, never from a search ad. Cost: ${gas} for the first funding transaction. Time: 10 minutes.`,
     `${act.open(p.name, capital, chain)} Cost: $${capital} of capital plus ${gas}. Time: 15 minutes to set up.`,
@@ -411,6 +425,7 @@ export function farmPlan(p: SnapshotProtocol, age: number | null): string[] {
     `Hold the position for at least ${hold} days so the activity lands in more than one weekly snapshot, and screenshot the position monthly as your own record. Cost: the $${capital} stays in the position. Time: ${hold} days.`,
     `Once a month, open ${p.name}'s own points, rewards or governance page and read what it counts; adjust the weekly action to match, and never pay any site that promises to claim rewards for you. Cost: nothing to check. Time: 10 minutes a month.`,
     `Keep a farm log with the wallet, the dates, the amounts and the transaction hashes, and unwind the position the week the protocol announces a token or a snapshot, not after. Cost: nothing but the log. Time: 5 minutes a week.`,
+    `Plan totals: $${capital} of working capital, about $${usd.openLow}-${usd.openHigh} to open on ${chain}, roughly $${usd.weekly} a week to maintain, held at least ${hold} days — about $${totalLow.toLocaleString('en-US')}-${totalHigh.toLocaleString('en-US')} all-in before any token exists.`,
   ];
 }
 
